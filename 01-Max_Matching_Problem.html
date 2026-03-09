@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="description" content="">
+	<meta name="author" content="">
+	<title>Assignment</title>
+	<link href="./style/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+	<link href="./style/misc/css/vertical-tabs.css" rel="stylesheet">
+	<link href="./style/codehilite/css/default.css" rel="stylesheet">
+	<script type="text/x-mathjax-config">
+	  MathJax.Hub.Config({
+	    tex2jax: {inlineMath: [["$","$"],["\\(","\\)"]]}
+	  });
+	</script>
+	<script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/MathJax.js?config=TeX-MML-AM_CHTML"></script>
+<!--
+	<link href="./style/prettify/css/prettify.css" rel="stylesheet">
+    <script src="./style/prettify/js/run_prettify.js?autoload=true&amp;skin=sunburst&amp;lang=java" defer="defer"></script>
+-->
+</head>
+
+<body>
+
+	<!-- breadcrumb -->
+	<div>
+		<ol class="breadcrumb">
+			<li class="active"> Assignment</li>
+		</ol>
+	</div>
+
+	<!-- pages -->
+	<ul class="pager">
+				<li class="previous "><a href="00-Outline.html">&larr;</a></li>
+		<li class="active"><span><a href="00-Outline.html">Outline</a></span></li>
+		<li class="active"><span><a href="01-Max_Matching_Problem.html">1 - Max Matching Problem</a></span></li>
+		<li class="active"><span><a href="02-Max_Degree.html">2</a></span></li>
+		<li class="active"><span><a href="03-Min_Vertex_Cover.html">3</a></span></li>
+		<li class="active"><span><a href="04-Min_Weighted_Vertex_Cover.html">4</a></span></li>
+		<li class="active"><span><a href="05-Min_Edge_Dominating_Set.html">5</a></span></li>
+		<li class="next "><a href="02-Max_Degree.html">&rarr;</a></li>
+	</ul>
+	
+    <h1>Maximal Matching Problem</h1>
+<h2>1. The Problem</h2>
+<p>Given a (weighted) graph a <strong>matching</strong> is a subset of the set of edges in which each vertex appears at most once --- think of the edges in the matching as pairing off vertices, and each vertex can be paired at most once, and unmatched vertices are not paired at all. The <strong>maximal matching</strong> is the matching that maximises the sum of the weights of the edges used in the matching (In the special case of all edges have same weight, this reduces down to maximising the number of edges in the matching set.)</p>
+<h2>1.2 Sample data</h2>
+<p>We will use the following two graphs when implementing the solution to this problem</p>
+<p style="text-align:center">
+    <img width="15%" src="pic/mm_1_start.png"> 
+    <img width="70%" src="pic/mm_2_start.png"> 
+</p>
+
+<ul>
+<li>
+<p>The graph on the left consists of 6 nodes and all weights are one (i.e. this is an unweighted graph)</p>
+<ul>
+<li>We will use this graph to during implementation since it is small enough so that errors are easily spotted.</li>
+<li>This graph is specified in <a href="files/graph-1.dat">graph-1.dat</a></li>
+</ul>
+</li>
+<li>
+<p>The graph on the right is a more realistic graph and consists of 13 notes and numerous cycles. </p>
+<ul>
+<li>We will use this nearer the end of the development to make sure that my implementation does not contain errors that are not apparent when running on the easier graph on the left.</li>
+<li>This graph is specified in <a href="files/graph-2.dat">graph-2.dat</a></li>
+</ul>
+</li>
+</ul>
+<h2>1.3 Expected output</h2>
+<p>The maximal matching for both graphs is given below. </p>
+<p style="text-align:center">
+    <img width="15%" src="pic/mm_1_final.png"> 
+    <img width="70%" src="pic/mm_2_final.png"> 
+</p>
+
+<h1>2. Implementation of solution</h1>
+<p>In the following I try describe the various steps that I would follow when solving a graph optimisation problem . . .</p>
+<h2>2.1 Generate GLPK output for input into GraphViz</h2>
+<p>The maximal matching problem is similar to the Travelling Salesperson problem so my starting point is a model file based on <strong>tsp.mod</strong> that was covered in the notes. Hence starting with</p>
+<div class="codehilite"><pre><span class="c"># @file         max_matching.mod</span>
+<span class="c"># @author       kmurphy</span>
+<span class="c"># @brief        Implementation of the graph maximum matching problem</span>
+
+<span class="n">param</span> <span class="n">n</span><span class="p">,</span> <span class="n">integer</span><span class="p">,</span> <span class="o">&gt;=</span><span class="mi">3</span><span class="p">;</span>                  <span class="c"># number of nodes</span>
+
+<span class="nb">set</span> <span class="n">V</span> <span class="p">:</span><span class="o">=</span> <span class="mf">1.</span><span class="o">.</span><span class="n">n</span><span class="p">;</span>                          <span class="c"># set of nodes</span>
+<span class="nb">set</span> <span class="n">E</span><span class="p">,</span> <span class="n">within</span> <span class="n">V</span> <span class="n">cross</span> <span class="n">V</span><span class="p">;</span>                <span class="c"># set of edges in graph</span>
+
+<span class="n">param</span> <span class="n">c</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">};</span>                    <span class="c"># distance from node i to node j</span>
+
+<span class="n">var</span> <span class="n">x</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">},</span> <span class="n">binary</span><span class="p">;</span>              <span class="c"># 1=use arc (i,j), 0=otherwise</span>
+
+<span class="n">maximize</span> <span class="n">matching</span><span class="p">:</span> <span class="nb">sum</span> <span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">}</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">]</span><span class="o">*</span><span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">];</span>
+
+<span class="n">s</span><span class="o">.</span><span class="n">t</span><span class="o">.</span> <span class="n">leave</span><span class="p">{</span><span class="n">i</span> <span class="ow">in</span> <span class="n">V</span><span class="p">}:</span> <span class="nb">sum</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">}</span> <span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">;</span>
+<span class="n">s</span><span class="o">.</span><span class="n">t</span><span class="o">.</span> <span class="n">enter</span><span class="p">{</span><span class="n">i</span> <span class="ow">in</span> <span class="n">V</span><span class="p">}:</span> <span class="nb">sum</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">}</span> <span class="n">x</span><span class="p">[</span><span class="n">j</span><span class="p">,</span><span class="n">i</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">;</span>
+
+<span class="n">solve</span><span class="p">;</span>
+
+<span class="n">end</span><span class="p">;</span>
+</pre></div>
+
+
+<p>we want to generate output similar to that shown in <a href="00-Outline.html">previous page</a> so we and the following <strong>printf</strong> commands between the <strong>solve</strong> and <strong>end</strong> statements.</p>
+<div class="codehilite"><pre><span class="n">printf</span> <span class="s">&#39;graph {</span><span class="se">\n</span><span class="s">&#39;</span> <span class="o">&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+<span class="n">printf</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">}</span> 
+    <span class="s">&#39; </span><span class="si">%3d</span><span class="s"> -- </span><span class="si">%3d</span><span class="s"> [len=&quot;</span><span class="si">%g</span><span class="s">&quot;,label=&quot;</span><span class="si">%g</span><span class="s">&quot;];</span><span class="se">\n</span><span class="s">&#39;</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">j</span> <span class="p">,</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">],</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">]</span>  <span class="o">&gt;&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+
+<span class="n">printf</span> <span class="s">&#39;}</span><span class="se">\n</span><span class="s">&#39;</span> <span class="o">&gt;&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+</pre></div>
+
+
+<p>Before we run the above model fill, take a close look at the printf statements.</p>
+<ul>
+<li>The output is redirected from console to a file using the "&gt;" for redirect to a new file, and "&gt;&gt;" for redirect by appending to existing file.</li>
+<li>The output file could be called anything, but it is common practice to use the <strong>.gv</strong> extension for graphviz input files.</li>
+</ul>
+<p>Running the above model file thru GLPK and then the generated <strong>graph.gv</strong> thru <strong>graphviz</strong> we get 
+<p style="text-align:center">
+    <img width="20%" src="pic/mm_1_double_edges.png"> 
+</p></p>
+<p>What went wrong? Well remember when specifying an undirected graph for GLPK we need to treat undirected edges as a pair of directed edges. So when we iterate over all edges we see two edges. This is not a bad thing, as it is easily fixable. For example we could use:</p>
+<div class="codehilite"><pre><span class="n">printf</span> <span class="s">&#39;graph {</span><span class="se">\n</span><span class="s">&#39;</span> <span class="o">&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+<span class="n">printf</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">:</span><span class="n">i</span><span class="o">&lt;</span><span class="n">j</span><span class="p">}</span> 
+    <span class="s">&#39; </span><span class="si">%3d</span><span class="s"> -- </span><span class="si">%3d</span><span class="s"> [len=&quot;</span><span class="si">%g</span><span class="s">&quot;,label=&quot;</span><span class="si">%g</span><span class="s">&quot;];</span><span class="se">\n</span><span class="s">&#39;</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">j</span> <span class="p">,</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">],</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">]</span>  <span class="o">&gt;&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+
+<span class="n">printf</span> <span class="s">&#39;}</span><span class="se">\n</span><span class="s">&#39;</span> <span class="o">&gt;&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+</pre></div>
+
+
+<p>which generates (Notice the filter condition "i &lt; j" in the for loop.)
+<p style="text-align:center">
+    <img width="20%" src="pic/mm_1_single_edges.png"> 
+</p></p>
+<p>However, when implementing a model I find it easier to show the two directed arcs representing  each undirected arc and even put arrows by converting to a digraph:</p>
+<div class="codehilite"><pre><span class="n">printf</span> <span class="s">&#39;digraph {</span><span class="se">\n</span><span class="s">&#39;</span> <span class="o">&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+<span class="n">printf</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">}</span> 
+    <span class="s">&#39; </span><span class="si">%3d</span><span class="s"> -&gt; </span><span class="si">%3d</span><span class="s"> [len=&quot;</span><span class="si">%g</span><span class="s">&quot;,label=&quot;</span><span class="si">%g</span><span class="s">&quot;];</span><span class="se">\n</span><span class="s">&#39;</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">j</span> <span class="p">,</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">],</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">]</span> <span class="o">&gt;&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+<span class="n">printf</span> <span class="s">&#39;}</span><span class="se">\n</span><span class="s">&#39;</span> <span class="o">&gt;&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+</pre></div>
+
+
+<p>to generate (I admit it is not pretty but it will be useful)
+<p style="text-align:center">
+    <img width="20%" src="pic/mm_1_digraph.png"> 
+</p></p>
+<h2>2.2 Decorating edges based on GLPK solution</h2>
+<p>If an edge, say edge from node 5 to node 3 is in the solution (i.e. x[5,3]=1) I want to output</p>
+<div class="codehilite"><pre><span class="mi">5</span> <span class="o">-&gt;</span>   <span class="mi">3</span> <span class="p">[</span><span class="nb">len</span><span class="o">=</span><span class="s">&quot;1&quot;</span><span class="p">,</span><span class="n">label</span><span class="o">=</span><span class="s">&quot;1&quot;</span><span class="p">,</span> <span class="n">style</span><span class="o">=</span><span class="s">&quot;bold&quot;</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s">&quot;red&quot;</span><span class="p">];</span>
+</pre></div>
+
+
+<p>else I want to output</p>
+<div class="codehilite"><pre><span class="mi">5</span> <span class="o">-&gt;</span>   <span class="mi">3</span> <span class="p">[</span><span class="nb">len</span><span class="o">=</span><span class="s">&quot;1&quot;</span><span class="p">,</span><span class="n">label</span><span class="o">=</span><span class="s">&quot;1&quot;</span><span class="p">];</span>
+</pre></div>
+
+
+<p>To do this I use the following print block</p>
+<div class="codehilite"><pre><span class="n">printf</span> <span class="s">&#39;digraph {</span><span class="se">\n</span><span class="s">&#39;</span> <span class="o">&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+<span class="n">printf</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">}</span> 
+    <span class="s">&#39; </span><span class="si">%3d</span><span class="s"> -&gt; </span><span class="si">%3d</span><span class="s"> [len=&quot;</span><span class="si">%g</span><span class="s">&quot;,label=&quot;</span><span class="si">%g</span><span class="s">&quot;</span><span class="si">%s</span><span class="s">];</span><span class="se">\n</span><span class="s">&#39;</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">j</span> <span class="p">,</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">],</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">],</span> 
+    <span class="k">if</span> <span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">]</span> <span class="n">then</span> <span class="s">&#39;, style=&quot;bold&quot;, color=&quot;red&quot;&#39;</span> <span class="k">else</span> <span class="s">&#39;&#39;</span> <span class="o">&gt;&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+<span class="n">printf</span> <span class="s">&#39;}</span><span class="se">\n</span><span class="s">&#39;</span> <span class="o">&gt;&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+</pre></div>
+
+
+<p>This draws the solution edges in bold red.</p>
+<h2>2.3 Implementing the model</h2>
+<p>OK, now lets start solving the maximal matching problem --- what is the subset of edges with the largest sum of weights such that each vertex is used at most once?</p>
+<p>The current complete model file is </p>
+<div class="codehilite"><pre><span class="c"># @file         max_matching.mod</span>
+<span class="c"># @author       kmurphy</span>
+<span class="c"># @brief        Implementation of the graph maximum matching problem</span>
+
+<span class="n">param</span> <span class="n">n</span><span class="p">,</span> <span class="n">integer</span><span class="p">,</span> <span class="o">&gt;=</span><span class="mi">3</span><span class="p">;</span>                  <span class="c"># number of nodes</span>
+
+<span class="nb">set</span> <span class="n">V</span> <span class="p">:</span><span class="o">=</span> <span class="mf">1.</span><span class="o">.</span><span class="n">n</span><span class="p">;</span>                          <span class="c"># set of nodes</span>
+<span class="nb">set</span> <span class="n">E</span><span class="p">,</span> <span class="n">within</span> <span class="n">V</span> <span class="n">cross</span> <span class="n">V</span><span class="p">;</span>                <span class="c"># set of edges in graph</span>
+
+<span class="n">param</span> <span class="n">c</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">};</span>                    <span class="c"># distance from node i to node j</span>
+
+<span class="n">var</span> <span class="n">x</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">},</span> <span class="n">binary</span><span class="p">;</span>              <span class="c"># 1=use arc (i,j), 0=otherwise</span>
+
+<span class="n">maximize</span> <span class="n">matching</span><span class="p">:</span> <span class="nb">sum</span> <span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">}</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">]</span><span class="o">*</span><span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">];</span>
+
+<span class="n">s</span><span class="o">.</span><span class="n">t</span><span class="o">.</span> <span class="n">leave</span><span class="p">{</span><span class="n">i</span> <span class="ow">in</span> <span class="n">V</span><span class="p">}:</span> <span class="nb">sum</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">}</span> <span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">;</span>
+<span class="n">s</span><span class="o">.</span><span class="n">t</span><span class="o">.</span> <span class="n">enter</span><span class="p">{</span><span class="n">i</span> <span class="ow">in</span> <span class="n">V</span><span class="p">}:</span> <span class="nb">sum</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">}</span> <span class="n">x</span><span class="p">[</span><span class="n">j</span><span class="p">,</span><span class="n">i</span><span class="p">]</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">;</span>
+
+<span class="n">solve</span><span class="p">;</span>
+
+<span class="n">printf</span> <span class="s">&#39;digraph {</span><span class="se">\n</span><span class="s">&#39;</span> <span class="o">&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+<span class="n">printf</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">}</span> 
+    <span class="s">&#39; </span><span class="si">%3d</span><span class="s"> -&gt; </span><span class="si">%3d</span><span class="s"> [len=&quot;</span><span class="si">%g</span><span class="s">&quot;,label=&quot;</span><span class="si">%g</span><span class="s">&quot;</span><span class="si">%s</span><span class="s">];</span><span class="se">\n</span><span class="s">&#39;</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">j</span> <span class="p">,</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">],</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">],</span> 
+    <span class="k">if</span> <span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">]</span> <span class="n">then</span> <span class="s">&#39;, style=&quot;bold&quot;, color=&quot;red&quot;&#39;</span> <span class="k">else</span> <span class="s">&#39;&#39;</span> <span class="o">&gt;&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+<span class="n">printf</span> <span class="s">&#39;}</span><span class="se">\n</span><span class="s">&#39;</span> <span class="o">&gt;&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+
+<span class="n">end</span><span class="p">;</span>
+</pre></div>
+
+
+<p>and generates the following graph</p>
+<p style="text-align:center">
+    <img width="20%" src="pic/mm_1_solve_1.png"> 
+</p>
+
+<p>This may not be the answer to our maximal matching problem but before we start changing things lets check that this matches our model . . . </p>
+<ul>
+<li>
+<p>The <strong>leave</strong> constraint says that, for each node, the count of the arcs leaving the node is at most one.</p>
+<p>This condition is satisfied in the output.</p>
+</li>
+<li>
+<p>The <strong>enter</strong> constraint says that, for each node, the count of the arcs entering the node is at most one.</p>
+<p>This condition is satisfied in the output.</p>
+</li>
+</ul>
+<p>Collapsing the directed arcs into undirected arcs we appear to get the required matching. Using the print block we had earlier for undirected graphs, ie:</p>
+<div class="codehilite"><pre><span class="n">printf</span> <span class="s">&#39;graph {</span><span class="se">\n</span><span class="s">&#39;</span> <span class="o">&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+<span class="n">printf</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">:</span><span class="n">i</span><span class="o">&lt;</span><span class="n">j</span><span class="p">}</span> 
+    <span class="s">&#39; </span><span class="si">%3d</span><span class="s"> -- </span><span class="si">%3d</span><span class="s"> [len=&quot;</span><span class="si">%g</span><span class="s">&quot;,label=&quot;</span><span class="si">%g</span><span class="s">&quot;</span><span class="si">%s</span><span class="s">];</span><span class="se">\n</span><span class="s">&#39;</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">j</span> <span class="p">,</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">],</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">],</span> 
+    <span class="k">if</span> <span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">]</span> <span class="n">then</span> <span class="s">&#39;, style=&quot;bold&quot;, color=&quot;red&quot;&#39;</span> <span class="k">else</span> <span class="s">&#39;&#39;</span> <span class="o">&gt;&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+<span class="n">printf</span> <span class="s">&#39;}</span><span class="se">\n</span><span class="s">&#39;</span> <span class="o">&gt;&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+</pre></div>
+
+
+<p>we get 
+<p style="text-align:center">
+    <img width="20%" src="pic/mm_1_solve_2.png"> 
+</p></p>
+<p>This is the best matching (3 pairs) that is possible on this graph.</p>
+<h2>2.4 Testing implementation on larger graph</h2>
+<p>Running the model on the larger graph we get </p>
+<p style="text-align:center">
+    <img width="90%" src="pic/mm_2_solve_1.png"> 
+</p>
+
+<p>This does look OK (Or at least I cant see any thing obviously wrong with it). However, it does  have problems. To see this change the print block to output this as a directed graph. i.e. using </p>
+<div class="codehilite"><pre><span class="n">printf</span> <span class="s">&#39;digraph {</span><span class="se">\n</span><span class="s">&#39;</span> <span class="o">&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+<span class="n">printf</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">}</span> 
+    <span class="s">&#39; </span><span class="si">%3d</span><span class="s"> -&gt; </span><span class="si">%3d</span><span class="s"> [len=&quot;</span><span class="si">%g</span><span class="s">&quot;,label=&quot;</span><span class="si">%g</span><span class="s">&quot;</span><span class="si">%s</span><span class="s">];</span><span class="se">\n</span><span class="s">&#39;</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">j</span> <span class="p">,</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">],</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">],</span> 
+    <span class="k">if</span> <span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">]</span> <span class="n">then</span> <span class="s">&#39;, style=&quot;bold&quot;, color=&quot;red&quot;&#39;</span> <span class="k">else</span> <span class="s">&#39;&#39;</span> <span class="o">&gt;&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+<span class="n">printf</span> <span class="s">&#39;}</span><span class="se">\n</span><span class="s">&#39;</span> <span class="o">&gt;&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+</pre></div>
+
+
+<p>Then we get the following output 
+<p style="text-align:center">
+    <img width="90%" src="pic/mm_2_solve_2.png"> 
+</p>
+What is wrong with the above?</p>
+<p>We started with a undirected graph, converted it to a directed graph for solving, and now we want to revert to back to an undirected graph. The pair or edges (1,3) and (3,1) can be merged back into a single edge as both are used in the solution. How do we merge the edges (2,4) and (4,2)? </p>
+<p>Well we can't . . .</p>
+<p>We need to fix our model by replacing the existing constraint with the constraint </p>
+<div class="codehilite"><pre>   <span class="k">for</span> <span class="n">each</span> <span class="n">node</span> <span class="n">the</span> <span class="n">number</span> <span class="n">of</span> <span class="n">arcs</span> <span class="n">leaving</span> <span class="o">+</span> <span class="n">number</span> <span class="n">of</span> <span class="n">arcs</span> <span class="n">entering</span> <span class="n">is</span> <span class="n">at</span> <span class="n">most</span> <span class="mi">1</span> 
+</pre></div>
+
+
+<p>So we have constraint</p>
+<div class="codehilite"><pre><span class="n">s</span><span class="o">.</span><span class="n">t</span><span class="o">.</span> <span class="n">in_and_out</span> <span class="p">{</span><span class="n">i</span> <span class="ow">in</span> <span class="n">V</span><span class="p">}:</span> <span class="p">(</span><span class="nb">sum</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">}</span> <span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">])</span> <span class="o">+</span> <span class="p">(</span><span class="nb">sum</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">}</span> <span class="n">x</span><span class="p">[</span><span class="n">j</span><span class="p">,</span><span class="n">i</span><span class="p">])</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">;</span>
+</pre></div>
+
+
+<p>and output
+<p style="text-align:center">
+    <img width="90%" src="pic/mm_2_solve_3.png"> 
+</p></p>
+<p>Now checking the output we see:</p>
+<ul>
+<li>One vertex is not matched (7)</li>
+<li>Each vertex is connected to at most one edge (counting both entering and leaving) in the solution.</li>
+</ul>
+<p>So everything looks OK. Lets change output so that we have an undirected graph to get 
+an undirected graph. Now to recombine two directed arcs in to a single undirected arc we mark the undirected arc as in the solution if one of the directed arcs was in the solution (a simple text for this is x[i,j]+x[j,i]&gt;0, See the if statement in the print block).</p>
+<p>Hence we have model file</p>
+<div class="codehilite"><pre><span class="c"># @file         max_matching.mod</span>
+<span class="c"># @author       kmurphy</span>
+<span class="c"># @brief        Implementation of the graph maximum matching problem</span>
+
+<span class="n">param</span> <span class="n">n</span><span class="p">,</span> <span class="n">integer</span><span class="p">,</span> <span class="o">&gt;=</span><span class="mi">3</span><span class="p">;</span>                  <span class="c"># number of nodes</span>
+
+<span class="nb">set</span> <span class="n">V</span> <span class="p">:</span><span class="o">=</span> <span class="mf">1.</span><span class="o">.</span><span class="n">n</span><span class="p">;</span>                          <span class="c"># set of nodes</span>
+<span class="nb">set</span> <span class="n">E</span><span class="p">,</span> <span class="n">within</span> <span class="n">V</span> <span class="n">cross</span> <span class="n">V</span><span class="p">;</span>                <span class="c"># set of edges in graph</span>
+
+<span class="n">param</span> <span class="n">c</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">};</span>                    <span class="c"># distance from node i to node j</span>
+
+<span class="n">var</span> <span class="n">x</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">},</span> <span class="n">binary</span><span class="p">;</span>              <span class="c"># 1=use arc (i,j), 0=otherwise</span>
+
+<span class="n">maximize</span> <span class="n">matching</span><span class="p">:</span> <span class="nb">sum</span> <span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">}</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">]</span><span class="o">*</span><span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">];</span>
+
+<span class="n">s</span><span class="o">.</span><span class="n">t</span><span class="o">.</span> <span class="n">in_and_out</span> <span class="p">{</span><span class="n">i</span> <span class="ow">in</span> <span class="n">V</span><span class="p">}:</span> <span class="p">(</span><span class="nb">sum</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">}</span> <span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">])</span> <span class="o">+</span> <span class="p">(</span><span class="nb">sum</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">}</span> <span class="n">x</span><span class="p">[</span><span class="n">j</span><span class="p">,</span><span class="n">i</span><span class="p">])</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">;</span>
+
+<span class="n">solve</span><span class="p">;</span>
+
+<span class="c"># graph-viz output </span>
+<span class="n">printf</span> <span class="s">&#39;graph {</span><span class="se">\n</span><span class="s">&#39;</span> <span class="o">&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+<span class="n">printf</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">:</span><span class="n">i</span><span class="o">&lt;</span><span class="n">j</span><span class="p">}</span> 
+    <span class="s">&#39; </span><span class="si">%3d</span><span class="s"> -- </span><span class="si">%3d</span><span class="s"> [len=&quot;</span><span class="si">%g</span><span class="s">&quot;,label=&quot;</span><span class="si">%g</span><span class="s">&quot;</span><span class="si">%s</span><span class="s">];</span><span class="se">\n</span><span class="s">&#39;</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">j</span> <span class="p">,</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">],</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">],</span> 
+    <span class="k">if</span> <span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">]</span><span class="o">+</span><span class="n">x</span><span class="p">[</span><span class="n">j</span><span class="p">,</span><span class="n">i</span><span class="p">]</span> <span class="n">then</span> <span class="s">&#39;, style=&quot;bold&quot;, color=&quot;red&quot;&#39;</span> <span class="k">else</span> <span class="s">&#39;&#39;</span> <span class="o">&gt;&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+<span class="n">printf</span> <span class="s">&#39;}</span><span class="se">\n</span><span class="s">&#39;</span> <span class="o">&gt;&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+
+<span class="c"># text output </span>
+<span class="n">printf</span> <span class="s">&quot;      edge      cost</span><span class="se">\n</span><span class="s">====================</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">;</span>
+<span class="n">printf</span> <span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">:</span><span class="n">i</span><span class="o">&lt;</span><span class="n">j</span> <span class="o">&amp;&amp;</span> <span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">]</span><span class="o">+</span><span class="n">x</span><span class="p">[</span><span class="n">j</span><span class="p">,</span><span class="n">i</span><span class="p">]}</span> <span class="s">&#39; (</span><span class="si">%3d</span><span class="s">,</span><span class="si">%3d</span><span class="s">)   </span><span class="si">%4g</span><span class="s"> </span><span class="se">\n</span><span class="s">&#39;</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">,</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">];</span>
+<span class="n">printf</span> <span class="s">&quot;====================</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">;</span>
+<span class="n">printf</span> <span class="s">&quot; Max matching = </span><span class="si">%g</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="nb">sum</span> <span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">}</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">]</span><span class="o">*</span><span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">];</span>
+
+<span class="n">end</span><span class="p">;</span>
+</pre></div>
+
+
+<p>with output </p>
+<p style="text-align:center">
+    <img width="90%" src="pic/mm_2_solve_4.png"> 
+</p>
+
+<p>and</p>
+<div class="codehilite"><pre>      edge      cost
+====================
+ (  1,  3)      5
+ (  2,  8)      6
+ (  4,  5)      5
+ (  6,  9)      4
+ ( 10, 12)      4
+ ( 11, 13)      3
+====================
+ Max matching = 27
+</pre></div>
+
+
+<h2>2.5 Final, final tweaks</h2>
+<p>In this problem we were solving for edges and so we wanted to decorate some edges. What happens if we want to decorate some nodes instead (useful for the minimal graph coverage problem later)?</p>
+<p>Lets tweak our current solution so that it highlights the sad and lonely, unmatched node 7.</p>
+<p>So we have model </p>
+<div class="codehilite"><pre><span class="c"># @file         max_matching.mod</span>
+<span class="c"># @author       kmurphy</span>
+<span class="c"># @brief        Implementation of the graph maximum matching problem</span>
+
+<span class="n">param</span> <span class="n">n</span><span class="p">,</span> <span class="n">integer</span><span class="p">,</span> <span class="o">&gt;=</span><span class="mi">3</span><span class="p">;</span>                  <span class="c"># number of nodes</span>
+
+<span class="nb">set</span> <span class="n">V</span> <span class="p">:</span><span class="o">=</span> <span class="mf">1.</span><span class="o">.</span><span class="n">n</span><span class="p">;</span>                          <span class="c"># set of nodes</span>
+<span class="nb">set</span> <span class="n">E</span><span class="p">,</span> <span class="n">within</span> <span class="n">V</span> <span class="n">cross</span> <span class="n">V</span><span class="p">;</span>                <span class="c"># set of edges in graph</span>
+
+<span class="n">param</span> <span class="n">c</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">};</span>                    <span class="c"># distance from node i to node j</span>
+
+<span class="n">var</span> <span class="n">x</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">},</span> <span class="n">binary</span><span class="p">;</span>              <span class="c"># 1=use arc (i,j), 0=otherwise</span>
+
+<span class="n">maximize</span> <span class="n">matching</span><span class="p">:</span> <span class="nb">sum</span> <span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">}</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">]</span><span class="o">*</span><span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">];</span>
+
+<span class="n">s</span><span class="o">.</span><span class="n">t</span><span class="o">.</span> <span class="n">in_and_out</span> <span class="p">{</span><span class="n">i</span> <span class="ow">in</span> <span class="n">V</span><span class="p">}:</span> <span class="p">(</span><span class="nb">sum</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">}</span> <span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">])</span> <span class="o">+</span> <span class="p">(</span><span class="nb">sum</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">}</span> <span class="n">x</span><span class="p">[</span><span class="n">j</span><span class="p">,</span><span class="n">i</span><span class="p">])</span> <span class="o">&lt;=</span> <span class="mi">1</span><span class="p">;</span>
+
+<span class="n">solve</span><span class="p">;</span>
+
+<span class="c"># graph-viz output </span>
+<span class="n">printf</span> <span class="s">&#39;graph {</span><span class="se">\n</span><span class="s">&#39;</span> <span class="o">&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+
+<span class="c"># nodes</span>
+<span class="n">printf</span><span class="p">{</span><span class="n">i</span> <span class="ow">in</span> <span class="n">V</span><span class="p">}</span> <span class="s">&quot;</span><span class="si">%g%s</span><span class="s">; &quot;</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> 
+    <span class="k">if</span> <span class="p">(</span><span class="nb">sum</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">}</span> <span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">])</span> <span class="o">+</span> <span class="p">(</span><span class="nb">sum</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">}</span> <span class="n">x</span><span class="p">[</span><span class="n">j</span><span class="p">,</span><span class="n">i</span><span class="p">])</span><span class="o">==</span><span class="mi">0</span> <span class="n">then</span> <span class="s">&#39;[style=&quot;filled&quot;,color=&quot;red&quot;]&#39;</span> <span class="k">else</span> <span class="s">&#39;&#39;</span>
+    <span class="o">&gt;&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+<span class="n">printf</span> <span class="s">&quot;</span><span class="se">\n</span><span class="s">&quot;</span><span class="o">&gt;&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+
+<span class="c"># edges</span>
+<span class="n">printf</span><span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">:</span><span class="n">i</span><span class="o">&lt;</span><span class="n">j</span><span class="p">}</span> 
+    <span class="s">&#39; </span><span class="si">%3d</span><span class="s"> -- </span><span class="si">%3d</span><span class="s"> [len=&quot;</span><span class="si">%g</span><span class="s">&quot;,label=&quot;</span><span class="si">%g</span><span class="s">&quot;</span><span class="si">%s</span><span class="s">];</span><span class="se">\n</span><span class="s">&#39;</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">j</span> <span class="p">,</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">],</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">],</span> 
+    <span class="k">if</span> <span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">]</span><span class="o">+</span><span class="n">x</span><span class="p">[</span><span class="n">j</span><span class="p">,</span><span class="n">i</span><span class="p">]</span> <span class="n">then</span> <span class="s">&#39;, style=&quot;bold&quot;, color=&quot;red&quot;&#39;</span> <span class="k">else</span> <span class="s">&#39;&#39;</span> <span class="o">&gt;&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+<span class="n">printf</span> <span class="s">&#39;}</span><span class="se">\n</span><span class="s">&#39;</span> <span class="o">&gt;&gt;</span> <span class="s">&#39;graph.gv&#39;</span><span class="p">;</span>
+
+<span class="c"># text output </span>
+<span class="n">printf</span> <span class="s">&quot;      edge      cost</span><span class="se">\n</span><span class="s">====================</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">;</span>
+<span class="n">printf</span> <span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">:</span><span class="n">i</span><span class="o">&lt;</span><span class="n">j</span> <span class="o">&amp;&amp;</span> <span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">]</span><span class="o">+</span><span class="n">x</span><span class="p">[</span><span class="n">j</span><span class="p">,</span><span class="n">i</span><span class="p">]}</span> <span class="s">&#39; (</span><span class="si">%3d</span><span class="s">,</span><span class="si">%3d</span><span class="s">)   </span><span class="si">%4g</span><span class="s"> </span><span class="se">\n</span><span class="s">&#39;</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">,</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">];</span>
+<span class="n">printf</span> <span class="s">&quot;====================</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">;</span>
+<span class="n">printf</span> <span class="s">&quot; Max matching = </span><span class="si">%g</span><span class="se">\n</span><span class="s">&quot;</span><span class="p">,</span> <span class="nb">sum</span> <span class="p">{(</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="n">E</span><span class="p">}</span> <span class="n">c</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">]</span><span class="o">*</span><span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">,</span><span class="n">j</span><span class="p">];</span>
+
+<span class="n">end</span><span class="p">;</span>
+</pre></div>
+
+
+<p>with output 
+<p style="text-align:center">
+    <img width="90%" src="pic/mm_2_solve_5.png"> 
+</p></p>
+<p>Notes:</p>
+<ul>
+<li>In the above model I could have just output the vertices that had direction but that changes the layout of the rendered graph so I tend to output all of the vertices in order.</li>
+</ul>
+<!--	
+<div class="navbar navbar-fixed-top">
+  <div class="navbar-inner">
+      <div class="nav-collapse">
+            $menu$
+      </div><!- /.nav-collapse ->
+  </div><!- /.navbar-inner ->
+</div><!- /.navbar ->
+-->
+
+
+
+    <script src="./style/jquery/js/jquery.min.js"></script>
+    <script src="./style/bootstrap/js/bootstrap.min.js"></script>	
+</body>
+</html>

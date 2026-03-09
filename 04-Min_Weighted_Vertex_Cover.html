@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<meta name="description" content="">
+	<meta name="author" content="">
+	<title>Assignment</title>
+	<link href="./style/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+	<link href="./style/misc/css/vertical-tabs.css" rel="stylesheet">
+	<link href="./style/codehilite/css/default.css" rel="stylesheet">
+	<script type="text/x-mathjax-config">
+	  MathJax.Hub.Config({
+	    tex2jax: {inlineMath: [["$","$"],["\\(","\\)"]]}
+	  });
+	</script>
+	<script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.5/MathJax.js?config=TeX-MML-AM_CHTML"></script>
+<!--
+	<link href="./style/prettify/css/prettify.css" rel="stylesheet">
+    <script src="./style/prettify/js/run_prettify.js?autoload=true&amp;skin=sunburst&amp;lang=java" defer="defer"></script>
+-->
+</head>
+
+<body>
+
+	<!-- breadcrumb -->
+	<div>
+		<ol class="breadcrumb">
+			<li class="active"> Assignment</li>
+		</ol>
+	</div>
+
+	<!-- pages -->
+	<ul class="pager">
+				<li class="previous "><a href="03-Min_Vertex_Cover.html">&larr;</a></li>
+		<li class="active"><span><a href="00-Outline.html">Outline</a></span></li>
+		<li class="active"><span><a href="01-Max_Matching_Problem.html">1</a></span></li>
+		<li class="active"><span><a href="02-Max_Degree.html">2</a></span></li>
+		<li class="active"><span><a href="03-Min_Vertex_Cover.html">3</a></span></li>
+		<li class="active"><span><a href="04-Min_Weighted_Vertex_Cover.html">4 - Min Weighted Vertex Cover</a></span></li>
+		<li class="active"><span><a href="05-Min_Edge_Dominating_Set.html">5</a></span></li>
+		<li class="next "><a href="05-Min_Edge_Dominating_Set.html">&rarr;</a></li>
+	</ul>
+	
+    <h1>Minimum Weighted Vertex Cover Problem</h1>
+<h2>Problem</h2>
+<p>Given an undirected, weighted graph, determine the minimum sum of weights of vertices such that each edge of the graph is incident (connect to) to at least one vertex of the set. </p>
+<p>If the graph has no weight on vertices but has weights on the edges (as in our example graph) then the weight of a vertex is the sum of the edges weights of the edges connected to that vertex.</p>
+<p>FYI, for technical definition of this problem see</p>
+<ul>
+<li><a href="https://www.csc.kth.se/tcs/compendium/node10.html">A compendium of NP optimization problems</a></li>
+</ul>
+<h2>Specification</h2>
+<ul>
+<li>Solve the above problem using GLPK model file with name <strong>min_weighted_vertex_cover.mod</strong></li>
+<li>Model file should at least generate text output comparable to the following (data values are changed)</li>
+</ul>
+<div class="codehilite"><pre> <span class="n">node</span>    <span class="n">weight</span>
+<span class="o">================</span>
+   <span class="mi">1</span>      <span class="mi">5</span>
+   <span class="mi">4</span>      <span class="mi">4</span>
+   <span class="mi">5</span>      <span class="mi">5</span>
+   <span class="mi">6</span>      <span class="mi">7</span>
+   <span class="mi">8</span>      <span class="mi">4</span>
+   <span class="mi">9</span>      <span class="mi">5</span>
+  <span class="mi">11</span>      <span class="mi">6</span>
+  <span class="mi">12</span>      <span class="mi">4</span>
+<span class="o">================</span>
+ <span class="n">Min</span> <span class="n">weighted</span> <span class="n">vertex</span> <span class="n">coverage</span> <span class="n">cost</span> <span class="o">=</span> <span class="mi">80</span>
+</pre></div>
+
+
+<ul>
+<li>Upload the GLPK model file <strong>min_weighted_vertex_cover.mod</strong> as a plain attachment. DO NOT COMPRESS IT.</li>
+</ul>
+<!--	
+<div class="navbar navbar-fixed-top">
+  <div class="navbar-inner">
+      <div class="nav-collapse">
+            $menu$
+      </div><!- /.nav-collapse ->
+  </div><!- /.navbar-inner ->
+</div><!- /.navbar ->
+-->
+
+
+
+    <script src="./style/jquery/js/jquery.min.js"></script>
+    <script src="./style/bootstrap/js/bootstrap.min.js"></script>	
+</body>
+</html>
